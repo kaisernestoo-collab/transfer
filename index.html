@@ -1,0 +1,32 @@
+<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ernesto Transfer</title><link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="style.css">
+<main><h1>ERNESTO<br>TRANSFER</h1>
+<p>File yang Anda pilih akan dikirim ke pemilik situs ini dan disimpan sampai ia menghapusnya. Maksimal 500 MB per file.</p>
+<input type="file" id="pick" multiple hidden><button id="add" class="p">TRANSFER FILE</button>
+<ul id="list"></ul>
+<label class="row"><input type="checkbox" id="ok"> Saya setuju mengirim file di atas.</label>
+<button id="send" class="p" disabled>KIRIM SEKARANG</button>
+<p><progress id="bar" max="100" value="0" hidden></progress></p><p id="msg" role="status"></p></main>
+<script type="module">
+import{upload}from"https://cdn.jsdelivr.net/npm/@vercel/blob@3.0.1/client/+esm";
+const $=id=>document.getElementById(id),MAX=500*1024*1024;
+let q=[],busy=false;
+const fmt=b=>b<1048576?(b/1024).toFixed(1)+" KB":(b/1048576).toFixed(1)+" MB";
+function category(f){const e=f.name.split(".").pop().toLowerCase(),t=f.type;
+ if(e==="apk")return"APK";if(t.startsWith("image/"))return"FOTO";if(t.startsWith("video/"))return"VIDEO";if(t.startsWith("audio/"))return"AUDIO";
+ return/^(pdf|docx?|xlsx?|pptx?|txt|csv|rtf|odt)$/.test(e)?"DOKUMEN":"LAINNYA"}
+function draw(){$("list").replaceChildren(...q.map((f,i)=>{const li=document.createElement("li"),s=document.createElement("span"),m=document.createElement("small"),b=document.createElement("button");
+ s.textContent=f.name;m.textContent=fmt(f.size)+(f.size>MAX?" (terlalu besar)":"");s.append(m);b.textContent="Hapus";b.disabled=busy;b.onclick=()=>{q.splice(i,1);draw()};li.append(s,b);return li}));
+ $("send").disabled=busy||!$("ok").checked||!q.length||q.some(f=>f.size>MAX);$("add").disabled=$("ok").disabled=busy}
+$("add").onclick=()=>$("pick").click();
+$("pick").onchange=e=>{q.push(...e.target.files);e.target.value="";$("ok").checked=false;$("msg").textContent="";draw()};
+$("ok").onchange=draw;
+$("send").onclick=async()=>{busy=true;draw();$("bar").hidden=false;
+ const total=q.reduce((a,f)=>a+f.size,0)||1,all=q.length,failed=[];let done=0,err="";
+ for(const f of [...q]){try{const safe=f.name.replace(/[^\p{L}\p{N}._-]+/gu,"_").slice(-120);
+   await upload(`TRANSFER_SECRET/${category(f)}/${safe}`,f,{access:"private",handleUploadUrl:"/api/upload",multipart:true,
+     onUploadProgress:e=>{const p=Math.min(99,Math.round((done+e.loaded)/total*100));$("bar").value=p;$("msg").textContent=`Mengirim ${f.name}: ${p}%`}})}
+  catch(e){failed.push(f);err=e.message}done+=f.size}
+ q=failed;busy=false;$("ok").checked=false;$("bar").value=100;
+ $("msg").textContent=failed.length?`${all-failed.length} berhasil, ${failed.length} gagal. Coba kirim lagi. (${err})`:`Berhasil: ${all} file terkirim (100%).`;draw()};
+</script>
